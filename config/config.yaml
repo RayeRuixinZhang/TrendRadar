@@ -69,9 +69,6 @@ platforms:
     - id: "toutiao"
       name: "今日头条"
       expected_domain: "toutiao.com"
-    - id: "baidu"
-      name: "百度热搜"
-      expected_domain: "baidu.com"
     - id: "wallstreetcn-hot"
       name: "华尔街见闻"
       expected_domain: "wallstreetcn.com"
@@ -87,18 +84,12 @@ platforms:
     - id: "ifeng"
       name: "凤凰网"
       expected_domain: "ifeng.com"
-    - id: "tieba"
-      name: "贴吧"
-      expected_domain: "baidu.com"
     - id: "weibo"
       name: "微博"
       expected_domain: "weibo.com"
     - id: "douyin"
       name: "抖音"
       expected_domain: "douyin.com"
-    - id: "zhihu"
-      name: "知乎"
-      expected_domain: "zhihu.com"
 
 
 
@@ -140,6 +131,27 @@ rss:
     - id: "yahoo-finance"
       name: "雅虎财经"
       url: "https://finance.yahoo.com/news/rssindex"
+
+    - id: "sohu-finance"
+      name: "搜狐财经"
+      url: "https://m.sohu.com/media/100145014"
+      source_type: "sohu_media"       # 官方RSS已停止更新，改读搜狐财经公开作者页
+      max_items: 30
+
+    - id: "bbc-business"
+      name: "BBC Business"
+      url: "https://feeds.bbci.co.uk/news/business/rss.xml"
+      max_items: 50
+
+    - id: "cna-business"
+      name: "CNA Business"
+      url: "https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml&category=6936"
+      max_items: 30
+
+    - id: "lemonde-world-economy"
+      name: "Le Monde World Economy"
+      url: "https://www.lemonde.fr/en/world-economy/rss_full.xml"
+      max_items: 30
 
     # 自定义源示例
     # - id: "custom-feed"
@@ -245,7 +257,7 @@ display:
   # 独立展示区：将指定平台/RSS 完整展示，不受关键词过滤
   # 推送展示由 regions.standalone 控制，AI 分析由 ai_analysis.include_standalone 控制
   standalone:
-    platforms: ["zhihu", "wallstreetcn-hot"]     # 热榜平台 ID 列表（如 ["zhihu", "weibo"]）
+    platforms: ["wallstreetcn-hot"]              # 热榜平台 ID 列表（如 ["weibo"]）
     rss_feeds: []                                # RSS 源 ID 列表（如 ["hacker-news"]）
     max_items: 20                                # 每个源最多展示条数（0=不限制）
 

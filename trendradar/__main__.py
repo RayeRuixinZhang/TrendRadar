@@ -1033,6 +1033,7 @@ class NewsAnalyzer:
                     max_items=feed_config.get("max_items", 50),
                     enabled=feed_config.get("enabled", True),
                     max_age_days=max_age_days,  # None=使用全局，0=禁用，>0=覆盖
+                    source_type=feed_config.get("source_type", "rss"),
                 )
                 if feed.id and feed.url and feed.enabled:
                     feeds.append(feed)

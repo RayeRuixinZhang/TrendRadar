@@ -52,6 +52,9 @@
 
 > 本项目以轻量，易部署为目标
 
+> 本仓库个人部署当前的数据源清单、增删记录与搜狐财经接入说明见
+> [docs/CURRENT_SOURCES.md](docs/CURRENT_SOURCES.md)。
+
 <br>
 
 ## 📑 快速导航

@@ -9,7 +9,7 @@ import re
 import html
 import json
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import List, Optional, Dict, Any
 from email.utils import parsedate_to_datetime
 
@@ -74,6 +74,66 @@ class RSSParser:
             if item:
                 items.append(item)
 
+        return items
+
+    def parse_sohu_media(self, content: str, feed_url: str = "") -> List[ParsedRSSItem]:
+        """解析搜狐号作者页公开的结构化文章列表。"""
+        marker = "window.blockRenderData = "
+        marker_index = content.find(marker)
+        if marker_index < 0:
+            raise ValueError(f"搜狐页面缺少结构化数据 ({feed_url})")
+
+        json_start = marker_index + len(marker)
+        try:
+            payload, _ = json.JSONDecoder().raw_decode(content[json_start:].lstrip())
+        except (json.JSONDecodeError, TypeError) as exc:
+            raise ValueError(f"搜狐页面结构化数据解析失败 ({feed_url}): {exc}") from exc
+
+        candidates: List[Dict[str, Any]] = []
+
+        def walk(value: Any) -> None:
+            if isinstance(value, dict):
+                if value.get("title") and value.get("url") and value.get("postTime"):
+                    candidates.append(value)
+                for child in value.values():
+                    walk(child)
+            elif isinstance(value, list):
+                for child in value:
+                    walk(child)
+
+        walk(payload)
+
+        items: List[ParsedRSSItem] = []
+        seen_urls = set()
+        for record in candidates:
+            url = str(record.get("url", "")).strip()
+            if url.startswith("//"):
+                url = f"https:{url}"
+            if not url.startswith("https://m.sohu.com/a/") or url in seen_urls:
+                continue
+
+            seen_urls.add(url)
+            timestamp = record.get("postTime")
+            try:
+                published_at = datetime.fromtimestamp(
+                    float(timestamp) / 1000, tz=timezone.utc
+                ).isoformat()
+            except (TypeError, ValueError, OSError):
+                published_at = None
+
+            items.append(
+                ParsedRSSItem(
+                    title=self._clean_text(str(record.get("title", ""))),
+                    url=url,
+                    published_at=published_at,
+                    summary=self._clean_text(str(record.get("brief", ""))) or None,
+                    author=self._clean_text(str(record.get("authorName", ""))) or None,
+                    guid=str(record.get("id", "")) or url,
+                )
+            )
+
+        if not items:
+            raise ValueError(f"搜狐页面未提取到文章 ({feed_url})")
         return items
 
     def _is_json_feed(self, content: str) -> bool:

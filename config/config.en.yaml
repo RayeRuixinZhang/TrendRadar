@@ -70,9 +70,6 @@ platforms:
     - id: "toutiao"
       name: "Toutiao"
       expected_domain: "toutiao.com"
-    - id: "baidu"
-      name: "Baidu Hot"
-      expected_domain: "baidu.com"
     - id: "wallstreetcn-hot"
       name: "WallStreetCN"
       expected_domain: "wallstreetcn.com"
@@ -88,18 +85,12 @@ platforms:
     - id: "ifeng"
       name: "iFeng"
       expected_domain: "ifeng.com"
-    - id: "tieba"
-      name: "Tieba"
-      expected_domain: "baidu.com"
     - id: "weibo"
       name: "Weibo"
       expected_domain: "weibo.com"
     - id: "douyin"
       name: "Douyin"
       expected_domain: "douyin.com"
-    - id: "zhihu"
-      name: "Zhihu"
-      expected_domain: "zhihu.com"
 
 
 
@@ -141,6 +132,27 @@ rss:
     - id: "yahoo-finance"
       name: "Yahoo Finance"
       url: "https://finance.yahoo.com/news/rssindex"
+
+    - id: "sohu-finance"
+      name: "Sohu Finance"
+      url: "https://m.sohu.com/media/100145014"
+      source_type: "sohu_media"       # Official RSS is stale; read the public Sohu Finance author page
+      max_items: 30
+
+    - id: "bbc-business"
+      name: "BBC Business"
+      url: "https://feeds.bbci.co.uk/news/business/rss.xml"
+      max_items: 50
+
+    - id: "cna-business"
+      name: "CNA Business"
+      url: "https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml&category=6936"
+      max_items: 30
+
+    - id: "lemonde-world-economy"
+      name: "Le Monde World Economy"
+      url: "https://www.lemonde.fr/en/world-economy/rss_full.xml"
+      max_items: 30
 
     # Custom feed example
     # - id: "custom-feed"
@@ -246,7 +258,7 @@ display:
   # Standalone region: show specified platforms/RSS in full, not subject to keyword filtering
   # Push display is controlled by regions.standalone; AI analysis by ai_analysis.include_standalone
   standalone:
-    platforms: ["zhihu", "wallstreetcn-hot"]     # Hot-list platform IDs (e.g. ["zhihu", "weibo"])
+    platforms: ["wallstreetcn-hot"]              # Hot-list platform IDs (e.g. ["weibo"])
     rss_feeds: []                                # RSS feed IDs (e.g. ["hacker-news"])
     max_items: 20                                # Max items per source (0=unlimited)
 

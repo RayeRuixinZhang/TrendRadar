@@ -26,6 +26,7 @@ class RSSFeedConfig:
     max_items: int = 0          # 最大条目数（0=不限制）
     enabled: bool = True        # 是否启用
     max_age_days: Optional[int] = None  # 文章最大年龄（天），覆盖全局设置；None=使用全局，0=禁用过滤
+    source_type: str = "rss"       # rss | sohu_media
 
 
 class RSSFetcher:
@@ -98,7 +99,10 @@ class RSSFetcher:
             response = self.session.get(feed.url, timeout=self.timeout)
             response.raise_for_status()
 
-            parsed_items = self.parser.parse(response.text, feed.url)
+            if feed.source_type == "sohu_media":
+                parsed_items = self.parser.parse_sohu_media(response.text, feed.url)
+            else:
+                parsed_items = self.parser.parse(response.text, feed.url)
 
             # 限制条目数量（0=不限制）
             if feed.max_items > 0:
