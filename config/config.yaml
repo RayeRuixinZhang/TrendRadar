@@ -275,6 +275,12 @@ notification:
   enabled: true                       # 是否启用通知功能（true=启用, false=关闭）—— 总开关
                                       # 开启 schedule 后此项仍为总开关：false=永远不推送，true=由调度控制
 
+  # 每日投递去重：成功发送后把记录写入当天 SQLite；远程模式下随 news 数据库同步到 R2。
+  # 当天后续备用触发仍会抓取和保存数据，但会跳过 AI、翻译和通知，避免重复邮件。
+  daily_dedup:
+    enabled: true
+    key: "daily_notification"
+
   # 推送渠道配置
   channels:
     feishu:

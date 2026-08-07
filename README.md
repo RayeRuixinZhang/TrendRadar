@@ -8,7 +8,7 @@
 
 | 项目 | 当前实际设置 |
 |---|---|
-| 自动运行 | 每天北京时间 **05:33** |
+| 自动运行 | 每天北京时间 **05:33** 主触发，**06:17、07:11** 备用触发 |
 | 手动运行 | 支持 `workflow_dispatch` |
 | 报告模式 | `current`，展示当前榜单 |
 | 筛选方式 | `keyword`，使用 `config/frequency_words.txt` |
@@ -18,6 +18,7 @@
 | 报告输出 | SQLite + HTML；TXT 关闭 |
 | 通知方式 | 邮件已接入；代码也支持其他通知渠道 |
 | 远程存储 | Cloudflare R2 已通过 S3 兼容接口接入 |
+| 重复通知保护 | 当天首次成功发送后写入 R2 状态锁，备用触发不重复通知 |
 | AI 分析 | 配置开关已开启，但只有设置 `AI_API_KEY` 后才会实际运行 |
 | AI 翻译 | RSS 标题翻译开关已开启，同样依赖 `AI_API_KEY` |
 | Cloudflare Pages | 可选；只有配置 3 个 Pages Secrets 才部署 |
@@ -48,7 +49,7 @@ flowchart LR
     F --> J["可选 Cloudflare Pages"]
 ```
 
-程序在单个来源失败时会记录错误并继续处理其他来源。RSS 抓取成功不等于一定出现在邮件中：条目还要通过时间和关键词筛选。
+程序在单个来源失败时会记录错误并继续处理其他来源。RSS 抓取成功不等于一定出现在邮件中：条目还要通过时间和关键词筛选。三个定时触发共享 R2 中当天的投递记录；后续触发仍抓取并持久化数据，但会跳过重复的报告分析、AI、翻译和通知。
 
 ## 当前数据来源
 
@@ -122,10 +123,23 @@ flowchart LR
 on:
   schedule:
     - cron: "33 21 * * *"
+    - cron: "17 22 * * *"
+    - cron: "11 23 * * *"
   workflow_dispatch:
 ```
 
-GitHub Actions 的 cron 使用 UTC，因此 `21:33 UTC` 对应次日北京时间 `05:33`。GitHub 的定时任务可能存在几分钟延迟。
+GitHub Actions 的 cron 使用 UTC，三个触发分别对应北京时间 05:33、06:17 和 07:11。备用时间用于应对 GitHub 定时事件延迟或被丢弃；`concurrency.cancel-in-progress: false` 保证备用任务不会取消正在执行的主任务。
+
+#### 每日 R2 投递锁
+
+`notification.daily_dedup.enabled: true` 时，通知发送成功后会向当天 SQLite 的 `period_executions` 表写入 `daily_notification/push` 记录。GitHub Actions 使用远程存储，因此该记录随 `news/YYYY-MM-DD.db` 上传到 R2。
+
+同一天的后续触发会先完成热榜和 RSS 采集及 R2 保存，再检查投递记录：
+
+- 已成功发送：跳过报告分析、AI、翻译和通知；
+- 尚未发送：正常生成报告并尝试通知；
+- 所有通知渠道均失败：不写锁，后续备用触发继续重试；
+- 通知成功但 R2 锁写入失败：日志明确警告，后续触发存在重复风险。
 
 手动运行方法：
 
@@ -164,7 +178,7 @@ news/YYYY-MM-DD.db
 rss/YYYY-MM-DD.db
 ```
 
-SQLite 是主存储格式。远程存储失败会直接影响跨次运行的历史连续性，应优先检查 Endpoint、Bucket 名称和 Token 权限。
+SQLite 是主存储格式。每日投递状态位于当天 `news` 数据库的 `period_executions` 表中，不需要新增 Secret 或单独的 R2 对象。远程存储失败会直接影响跨次运行的历史连续性和通知去重，应优先检查 Endpoint、Bucket 名称和 Token 权限。
 
 ### 4. AI Secrets（可选）
 
@@ -217,7 +231,7 @@ uv run python -m trendradar
 | `python -m trendradar --test-notification` | 发送测试通知，不执行完整抓取 |
 | `python -m trendradar --show-schedule` | 显示调度状态 |
 
-当前 `schedule.enabled: false`。也就是说，程序内部时间线调度未启用，实际执行频率完全由 GitHub Actions 每天 05:33 的 cron 控制。
+当前 `schedule.enabled: false`。也就是说，程序内部时间线调度未启用，实际执行频率由 GitHub Actions 的三个每日 cron 控制；R2 投递锁保证每天最多成功通知一次。
 
 ## 主要文件
 

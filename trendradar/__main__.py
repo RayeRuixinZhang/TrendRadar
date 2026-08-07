@@ -21,6 +21,7 @@ from trendradar.storage import convert_crawl_results_to_news_data
 from trendradar.utils.time import DEFAULT_TIMEZONE, is_within_days, calculate_days_old
 from trendradar.ai import AIAnalyzer, AIAnalysisResult
 from trendradar.core.scheduler import ResolvedSchedule
+from trendradar.notification.dedup import DailyNotificationGuard
 from trendradar.commands import check_all_versions, run_doctor, run_test_notification, handle_status_commands
 from trendradar.commands.version import _fetch_remote_version, _parse_version
 
@@ -846,6 +847,22 @@ class NewsAnalyzer:
                 else:
                     print(f"[推送] 调度器: 时间段 {schedule.period_name or schedule.period_key} 今天首次推送")
 
+            # GitHub Actions 配置了多个备用定时触发。通知成功后，执行记录会随
+            # 当天 news SQLite 同步到 R2；后续触发仍采集数据，但不再重复通知。
+            dedup_config = cfg.get("DAILY_NOTIFICATION_DEDUP", {})
+            delivery_guard = DailyNotificationGuard(
+                storage=self.ctx.get_storage_manager(),
+                date_provider=self.ctx.format_date,
+                enabled=dedup_config.get("ENABLED", False),
+                key=dedup_config.get("KEY", "daily_notification"),
+            )
+            if delivery_guard.already_sent():
+                print(
+                    f"[推送] R2 每日投递锁: {self.ctx.format_date()} 已成功发送过，"
+                    "跳过通知"
+                )
+                return False
+
             # AI 分析：优先使用传入的结果，避免重复分析
             if ai_result is None:
                 ai_config = cfg.get("AI_ANALYSIS", {})
@@ -891,14 +908,30 @@ class NewsAnalyzer:
                 print("未配置任何通知渠道，跳过通知发送")
                 return False
 
-            # 记录推送成功
-            if any(results.values()):
+            # 只有至少一个渠道实际发送成功，才记录当天投递锁。
+            notification_succeeded = any(results.values())
+            if notification_succeeded:
                 if schedule.once_push and schedule.period_key:
                     scheduler = self.ctx.create_scheduler()
                     date_str = self.ctx.format_date()
                     scheduler.record_execution(schedule.period_key, "push", date_str)
 
-            return True
+                if delivery_guard.enabled:
+                    if delivery_guard.mark_sent():
+                        successful_channels = [name for name, ok in results.items() if ok]
+                        print(
+                            f"[推送] R2 每日投递锁已写入: {self.ctx.format_date()} "
+                            f"({', '.join(successful_channels)})"
+                        )
+                    else:
+                        print(
+                            "[推送] ⚠️ 通知已发送，但 R2 每日投递锁写入失败；"
+                            "备用触发可能产生重复通知"
+                        )
+            else:
+                print("[推送] 所有通知渠道均发送失败，不写入每日投递锁")
+
+            return notification_succeeded
 
         elif cfg["ENABLE_NOTIFICATION"] and not has_notification:
             print("⚠️ 警告：通知功能已启用但未配置任何通知渠道，将跳过通知发送")
@@ -1620,6 +1653,22 @@ class NewsAnalyzer:
 
             # 抓取 RSS 数据（如果启用），返回统计条目、新增条目和原始条目
             rss_items, rss_new_items, raw_rss_items, rss_new_urls = self._crawl_rss_data()
+
+            # 多个 Actions 定时触发都完成采集和 R2 持久化；若当天已有成功
+            # 投递记录，则在报告分析前结束，避免重复邮件和额外 AI token。
+            dedup_config = self.ctx.config.get("DAILY_NOTIFICATION_DEDUP", {})
+            delivery_guard = DailyNotificationGuard(
+                storage=self.ctx.get_storage_manager(),
+                date_provider=self.ctx.format_date,
+                enabled=dedup_config.get("ENABLED", False),
+                key=dedup_config.get("KEY", "daily_notification"),
+            )
+            if delivery_guard.already_sent():
+                print(
+                    f"[运行] R2 每日投递锁: {self.ctx.format_date()} 已成功发送过；"
+                    "本次采集已保存，跳过报告分析、AI、翻译和通知"
+                )
+                return
 
             # 执行模式策略，传递 RSS 数据用于合并推送
             self._execute_mode_strategy(

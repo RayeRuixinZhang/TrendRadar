@@ -3,15 +3,18 @@ name: Get Hot News
 
 on:
   schedule:
-    # 每天北京时间 05:33 运行一次（GitHub Actions cron 使用 UTC）。
-    # Run once daily at 05:33 Beijing time (GitHub Actions cron uses UTC).
+    # 主触发：每天北京时间 05:33（GitHub Actions cron 使用 UTC）。
     - cron: "33 21 * * *"
+    # 备用触发：GitHub 可能延迟或丢弃 schedule 事件。
+    - cron: "17 22 * * *"  # 北京时间 06:17
+    - cron: "11 23 * * *"  # 北京时间 07:11
 
   workflow_dispatch:
 
 concurrency:
   group: crawler-${{ github.ref_name }}
-  cancel-in-progress: true
+  # 备用任务只排队，不取消正在执行的主任务；R2 每日投递锁负责去重。
+  cancel-in-progress: false
 
 permissions:
   contents: read

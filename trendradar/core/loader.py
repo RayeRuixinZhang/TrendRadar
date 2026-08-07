@@ -86,6 +86,7 @@ def _load_report_config(config_data: Dict) -> Dict:
 def _load_notification_config(config_data: Dict) -> Dict:
     """加载通知配置"""
     notification = config_data.get("notification", {})
+    daily_dedup = notification.get("daily_dedup", {})
     advanced = config_data.get("advanced", {})
     batch_size = advanced.get("batch_size", {})
 
@@ -93,6 +94,10 @@ def _load_notification_config(config_data: Dict) -> Dict:
 
     return {
         "ENABLE_NOTIFICATION": notification.get("enabled", True),
+        "DAILY_NOTIFICATION_DEDUP": {
+            "ENABLED": daily_dedup.get("enabled", False),
+            "KEY": daily_dedup.get("key", "daily_notification"),
+        },
         "MESSAGE_BATCH_SIZE": batch_size.get("default", 4000),
         "DINGTALK_BATCH_SIZE": batch_size.get("dingtalk", 20000),
         "FEISHU_BATCH_SIZE": batch_size.get("feishu", 29000),
